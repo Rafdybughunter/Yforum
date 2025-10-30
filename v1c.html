@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chat com Salas e Autenticação</title>
+
+    <style>
+        /* --- ESTILOS GERAIS --- */
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #f0f0f0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .screen {
+            display: none;
+            width: 100%;
+            height: 100%;
+            max-width: 600px;
+            margin: 0 auto;
+            background-color: #ffffff;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .active-screen {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        /* --- ESTILOS DA TELA DE AUTENTICAÇÃO --- */
+        #auth-screen {
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            text-align: center;
+        }
+        
+        .auth-form input {
+            padding: 10px;
+            margin: 8px 0;
+            width: 80%;
+            max-width: 300px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            font-size: 16px;
+        }
+        
+        .auth-actions {
+            margin-top: 20px;
+        }
+        
+        .auth-actions button {
+            padding: 10px 20px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 5px;
+            transition: background-color 0.2s;
+        }
+        
+        .auth-actions button:hover {
+            background-color: #0056b3;
+        }
+
+        #toggle-auth {
+            background: none;
+            color: #6c757d;
+            font-size: 0.9em;
+            margin-top: 15px;
+            border: none;
+            cursor: pointer;
+            text-decoration: underline;
+        }
+
+        /* --- ESTILOS DA TELA DE CHAT --- */
+        
+        /* Cabeçalho */
+        .chat-header {
+            padding: 10px;
+            background-color: #007bff;
+            color: white;
+            text-align: center;
+            font-weight: bold;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .chat-header h1 {
+            font-size: 1.2em;
+            margin: 0;
+            flex-grow: 1;
+        }
+
+        /* Abas de Salas */
+        .room-tabs {
+            display: flex;
+            justify-content: space-around;
+            background-color: #f4f4f4;
+            border-bottom: 1px solid #ddd;
+        }
+        
+        .room-tab {
+            flex-grow: 1;
+            padding: 10px 0;
+            text-align: center;
+            cursor: pointer;
+            border-bottom: 3px solid transparent;
+            font-weight: bold;
+            color: #6c757d;
+            transition: all 0.2s;
+        }
+        
+        .room-tab.active {
+            color: #007bff;
+            border-bottom-color: #007bff;
+            background-color: #e9e9eb;
+        }
+        
+        .room-tab span {
+            margin-left: 5px;
+        }
+
+        /* --- Estilos do Chat (Mesmos do anterior) --- */
+
+        .message-area {
+            flex-grow: 1;
+            padding: 10px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .message-wrapper {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            position: relative;
+        }
+
+        /* Avatar */
+        .avatar {
+            width: 35px;
+            height: 35px;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            font-weight: bold;
+            font-size: 14px;
+            flex-shrink: 0;
+            margin-top: 10px;
+        }
+        
+        .user-message-wrapper {
+            justify-content: flex-end;
+        }
+        
+        .user-message-wrapper .avatar {
+            order: 2;
+            margin-left: 8px;
+        }
+
+        .other-message-wrapper .avatar {
+            order: 0;
+            margin-right: 8px;
+        }
+
+        .message {
+            max-width: 80%;
+            padding: 8px 12px;
+            border-radius: 20px;
+            word-wrap: break-word;
+            line-height: 1.4;
+            display: flex;
+            flex-direction: column;
+            flex-grow: 1;
+            position: relative;
+        }
+
+        .message-content {
+            display: block;
+            margin-top: 5px;
+        }
+
+        .message-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.75em;
+            opacity: 0.8;
+            margin-bottom: 2px;
+            font-weight: bold;
+        }
+
+        .message-nickname {
+            margin-right: 10px;
+            font-weight: 700;
+        }
+        
+        .message-time {
+            font-size: 0.8em;
+            font-weight: normal;
+        }
+
+        /* Mensagens do próprio usuário (direita) */
+        .user-message {
+            background-color: #28a745; 
+            color: white;
+            align-self: flex-end;
+            border-bottom-right-radius: 4px;
+        }
+        
+        .user-message .message-info {
+            color: rgba(255, 255, 255, 0.9);
+            justify-content: flex-end;
+        }
+
+        /* Mensagens de outros usuários (esquerda) */
+        .other-message {
+            background-color: #e9e9eb;
+            color: #333;
+            align-self: flex-start;
+            border-bottom-left-radius: 4px;
+        }
+        
+        .other-message .message-info {
+            color: #6c757d;
+            justify-content: flex-start;
+        }
+        
+        /* Botão de Responder */
+        .reply-btn {
+            background: none;
+            border: none;
+            color: #444;
+            font-size: 10px;
+            cursor: pointer;
+            margin-left: 10px;
+            font-weight: normal;
+            transition: color 0.2s;
+        }
+
+        .user-message .reply-btn {
+            color: rgba(255, 255, 255, 0.8);
+        }
+
+        /* Box de Citação */
+        .reply-box {
+            background-color: rgba(0, 0, 0, 0.05);
+            padding: 5px 8px;
+            border-left: 3px solid #007bff;
+            margin-bottom: 5px;
+            border-radius: 3px;
+            font-size: 0.85em;
+            color: #555;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .user-message .reply-box {
+            background-color: rgba(255, 255, 255, 0.2);
+            color: rgba(255, 255, 255, 0.9);
+        }
+        
+        /* Área de Input/Resposta */
+        .input-area {
+            display: flex;
+            flex-direction: column;
+            padding: 10px;
+            border-top: 1px solid #ddd;
+            background-color: #fff;
+        }
+        
+        #reply-banner {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px;
+            background-color: #f0f8ff;
+            border-left: 3px solid #007bff;
+            margin-bottom: 8px;
+            border-radius: 4px;
+        }
+
+        #reply-banner-text {
+            font-size: 0.9em;
+            color: #333;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            flex-grow: 1;
+        }
+
+        #cancel-reply-btn {
+            background: none;
+            border: none;
+            color: #ff0000;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 1em;
+            margin-left: 10px;
+        }
+
+        .message-input-container {
+            display: flex;
+            align-items: center;
+        }
+
+        #message-input {
+            flex-grow: 1;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 20px;
+            font-size: 16px;
+            margin-right: 10px;
+            resize: none;
+            max-height: 50px;
+            overflow-y: auto;
+        }
+
+        #send-button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 18px;
+            line-height: 1;
+            padding: 0;
+            flex-shrink: 0;
+        }
+        
+        #send-button::after {
+            content: '>';
+            transform: rotate(90deg);
+        }
+
+        #logout-button {
+            background: none;
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            color: white;
+            padding: 5px 10px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.8em;
+            margin-left: 10px;
+        }
+
+        /* --- TELA DE VERSÕES --- */
+        #versions-screen {
+            background-color: #f4f4f4;
+            padding: 20px;
+            align-items: flex-start;
+        }
+        
+        #versions-screen h2 {
+            margin-top: 0;
+            color: #007bff;
+        }
+        
+        .version-list {
+            width: 100%;
+            list-style: none;
+            padding: 0;
+        }
+        
+        .version-item {
+            background-color: white;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+            border-left: 4px solid #28a745;
+        }
+        
+        .version-item p {
+            margin: 5px 0 0 0;
+            font-size: 0.9em;
+            color: #555;
+        }
+        
+        .back-button {
+            background-color: #6c757d;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-top: 20px;
+            align-self: flex-start;
+        }
+
+        @media (max-width: 600px) {
+            body { align-items: flex-start; }
+            .screen { height: 100vh; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- TELA 1: AUTENTICAÇÃO -->
+    <div id="auth-screen" class="screen active-screen">
+        <h2>Bem-vindo ao Chat Seguro</h2>
+        <div class="auth-form">
+            <input type="text" id="auth-nickname" placeholder="Seu Apelido (Visível no Chat)" maxlength="15">
+            <input type="email" id="auth-email" placeholder="E-mail">
+            <input type="password" id="auth-password" placeholder="Senha">
+            <p id="auth-status" style="color: red; margin-top: 10px;"></p>
+            <p style="font-size: 0.8em; color: #555;">(Senha necessária para proteger sua identidade)</p>
+
+            <div class="auth-actions">
+                <button id="auth-submit-btn">Cadastrar</button>
+                <button id="toggle-auth">Já tenho uma conta? Entrar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TELA 2: CHAT -->
+    <div id="chat-screen" class="screen">
+        <div class="chat-header">
+            <button id="versions-button">Versões</button>
+            <h1><span id="room-name-display">Sala Brasil</span></h1>
+            <div>
+                <span id="current-user-nickname"></span>
+                <button id="logout-button">Sair</button>
+            </div>
+        </div>
+        
+        <!-- Abas de Sala -->
+        <div class="room-tabs" id="room-tabs">
+            <!-- As abas serão geradas pelo JavaScript -->
+        </div>
+        
+        <div class="message-area" id="message-area">
+            <!-- Mensagens do Firebase serão adicionadas aqui -->
+        </div>
+
+        <div class="input-area">
+            <div id="reply-banner" style="display: none;">
+                <span id="reply-banner-text"></span>
+                <button id="cancel-reply-btn">X</button>
+            </div>
+            
+            <div class="message-input-container">
+                <textarea id="message-input" placeholder="Digite uma mensagem..."></textarea>
+                <button id="send-button" title="Enviar"></button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- TELA 3: VERSÕES -->
+    <div id="versions-screen" class="screen">
+        <h2>Histórico de Versões</h2>
+        <ul class="version-list" id="version-list"></ul>
+        <button class="back-button" id="back-to-chat-button">Voltar ao Chat</button>
+    </div>
+
+    <script type="module">
+        // 1. IMPORTS E CONFIGURAÇÃO FIREBASE (MODULAR E CDN)
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/12.4.0/firebase-app.js";
+        import { 
+            getAuth, 
+            createUserWithEmailAndPassword, 
+            signInWithEmailAndPassword, 
+            signOut,
+            onAuthStateChanged
+        } from "https://www.gstatic.com/firebasejs/12.4.0/firebase-auth.js";
+        import { 
+            getFirestore, 
+            collection, 
+            query, 
+            where, /* NOVO: Para filtrar por sala */
+            orderBy, 
+            onSnapshot, 
+            addDoc, 
+            serverTimestamp,
+            limit
+        } from "https://www.gstatic.com/firebasejs/12.4.0/firebase-firestore.js";
+
+
+        // Sua NOVA configuração de projeto (chat-f82fb)
+        const firebaseConfig = {
+          apiKey: "AIzaSyBN6jHWrKUIj_8lC3O3d-9mfoytKp9wvbU",
+          authDomain: "chat-f82fb.firebaseapp.com",
+          projectId: "chat-f82fb",
+          storageBucket: "chat-f82fb.firebasestorage.app",
+          messagingSenderId: "876941318493",
+          appId: "1:876941318493:web:6fbc890acef5f05d8d30b4"
+        };
+
+        // Inicializa Firebase App, Auth e Firestore
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const chatCollectionRef = collection(db, 'mensagens_do_chat'); 
+        
+        // --- VARIÁVEIS DE ESTADO ---
+        let userNickname = '';
+        let currentReply = null; 
+        let currentRoom = 'brasil'; // Sala inicial
+        let unsubscribeListener = null; // Para gerenciar a desconexão do onSnapshot
+
+        const MESSAGE_LIMIT = 50; 
+        
+        const ROOMS = [
+            { id: 'brasil', name: 'Sala Brasil', flag: '🇧🇷' },
+            { id: 'usa', name: 'Sala EUA', flag: '🇺🇸' },
+            { id: 'russia', name: 'Sala Rússia', flag: '🇷🇺' }
+        ];
+
+        // --- REFERÊNCIAS DE ELEMENTOS ---
+        const authScreen = document.getElementById('auth-screen');
+        const chatScreen = document.getElementById('chat-screen');
+        const versionsScreen = document.getElementById('versions-screen');
+        
+        const authNickname = document.getElementById('auth-nickname');
+        const authEmail = document.getElementById('auth-email');
+        const authPassword = document.getElementById('auth-password');
+        const authSubmitBtn = document.getElementById('auth-submit-btn');
+        const toggleAuthBtn = document.getElementById('toggle-auth');
+        const authStatus = document.getElementById('auth-status');
+        
+        const currentUserNicknameDisplay = document.getElementById('current-user-nickname');
+        const roomNameDisplay = document.getElementById('room-name-display');
+        const versionsButton = document.getElementById('versions-button');
+        const backToChatButton = document.getElementById('back-to-chat-button');
+        const logoutButton = document.getElementById('logout-button');
+        
+        const messageInput = document.getElementById('message-input');
+        const sendButton = document.getElementById('send-button');
+        const messageArea = document.getElementById('message-area');
+        
+        const replyBanner = document.getElementById('reply-banner');
+        const cancelReplyBtn = document.getElementById('cancel-reply-btn');
+        const replyBannerText = document.getElementById('reply-banner-text');
+        const versionList = document.getElementById('version-list');
+        const roomTabsContainer = document.getElementById('room-tabs');
+
+        // --- FUNÇÕES DE UTILIDADE ---
+
+        function stringToHslColor(str) {
+            let hash = 0;
+            for (let i = 0; i < str.length; i++) {
+                hash = str.charCodeAt(i) + ((hash << 5) - hash);
+            }
+            const h = hash % 360;
+            const s = 65 + (hash % 15); 
+            const l = 40 + (hash % 10);
+            return `hsl(${h}, ${s}%, ${l}%)`;
+        }
+        
+        function formatTime(timestamp) {
+            const date = timestamp && timestamp.toDate ? timestamp.toDate() : new Date();
+            return date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        }
+        
+        function showScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(screen => {
+                screen.classList.remove('active-screen');
+            });
+            document.getElementById(screenId).classList.add('active-screen');
+        }
+
+        // --- FUNÇÕES DE AUTENTICAÇÃO ---
+
+        let isSigningUp = true;
+
+        function updateAuthUI() {
+            authSubmitBtn.textContent = isSigningUp ? 'Cadastrar' : 'Entrar';
+            toggleAuthBtn.textContent = isSigningUp ? 'Já tenho uma conta? Entrar' : 'Novo usuário? Cadastrar';
+            authStatus.textContent = '';
+        }
+
+        async function handleAuthSubmit() {
+            const email = authEmail.value;
+            const password = authPassword.value;
+            const nickname = authNickname.value.trim();
+
+            if (!nickname || nickname.length < 2) {
+                authStatus.textContent = 'O apelido deve ter pelo menos 2 caracteres.';
+                return;
+            }
+            if (!email || !password) {
+                authStatus.textContent = 'Preencha e-mail e senha.';
+                return;
+            }
+            
+            authStatus.textContent = 'Processando...';
+
+            try {
+                if (isSigningUp) {
+                    await createUserWithEmailAndPassword(auth, email, password);
+                    // O onAuthStateChanged cuidará da transição
+                    // Poderíamos salvar o nickname no perfil do usuário aqui, mas simplificaremos
+                    // usando o apelido fornecido como userNickname global após o login.
+                } else {
+                    await signInWithEmailAndPassword(auth, email, password);
+                    // O onAuthStateChanged cuidará da transição
+                }
+            } catch (error) {
+                console.error("Erro de Autenticação:", error.code, error.message);
+                if (error.code === 'auth/email-already-in-use') {
+                    authStatus.textContent = 'E-mail já cadastrado. Tente entrar.';
+                    isSigningUp = false;
+                    updateAuthUI();
+                } else if (error.code === 'auth/invalid-credential') {
+                    authStatus.textContent = 'Credenciais inválidas ou usuário não encontrado.';
+                } else {
+                    authStatus.textContent = 'Erro de autenticação: ' + error.message;
+                }
+            }
+        }
+        
+        function handleLogout() {
+            signOut(auth).then(() => {
+                userNickname = '';
+                showScreen('auth-screen');
+                // Para o listener de mensagens ao sair
+                if (unsubscribeListener) {
+                    unsubscribeListener(); 
+                }
+                authStatus.textContent = 'Você saiu com sucesso.';
+            }).catch((error) => {
+                console.error("Erro ao sair:", error);
+            });
+        }
+
+        // Observador do estado de autenticação (Garante que a UI reage ao login/logout)
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                // Usuário logado
+                userNickname = authNickname.value.trim() || user.email.split('@')[0];
+                currentUserNicknameDisplay.textContent = `Logado como: ${userNickname}`;
+                showScreen('chat-screen');
+                listenForMessages(); // Inicia a escuta após o login
+            } else {
+                // Usuário deslogado
+                showScreen('auth-screen');
+                updateAuthUI();
+            }
+        });
+
+
+        // --- FUNÇÕES DE CHAT E SALAS ---
+        
+        function renderRoomTabs() {
+            roomTabsContainer.innerHTML = '';
+            ROOMS.forEach(room => {
+                const tab = document.createElement('div');
+                tab.classList.add('room-tab');
+                tab.dataset.roomId = room.id;
+                tab.innerHTML = `${room.flag} <span>${room.id.toUpperCase()}</span>`;
+                
+                if (room.id === currentRoom) {
+                    tab.classList.add('active');
+                }
+                
+                tab.addEventListener('click', () => switchRoom(room.id));
+                roomTabsContainer.appendChild(tab);
+            });
+        }
+        
+        function switchRoom(roomId) {
+            if (currentRoom === roomId) return;
+
+            // Para o listener atual
+            if (unsubscribeListener) {
+                unsubscribeListener();
+            }
+            
+            currentRoom = roomId;
+            const currentRoomObj = ROOMS.find(r => r.id === roomId);
+            roomNameDisplay.textContent = currentRoomObj ? currentRoomObj.name : 'Chat';
+            
+            // Atualiza as abas visualmente
+            document.querySelectorAll('.room-tab').forEach(tab => {
+                tab.classList.remove('active');
+                if (tab.dataset.roomId === roomId) {
+                    tab.classList.add('active');
+                }
+            });
+            
+            // Limpa mensagens e inicia novo listener
+            messageArea.innerHTML = '';
+            clearReply();
+            listenForMessages();
+        }
+
+        function setReply(id, nickname, text) {
+            currentReply = { id, nickname, text };
+            replyBannerText.textContent = `Respondendo a ${nickname}: "${text.substring(0, 40)}..."`;
+            replyBanner.style.display = 'flex';
+            messageInput.focus();
+        }
+
+        function clearReply() {
+            currentReply = null;
+            replyBanner.style.display = 'none';
+        }
+
+        function appendMessage(msgData) {
+            // (Lógica de appendMessage simplificada para reutilizar o código anterior)
+            const { nickname, text, timestamp, userId, id, replyToId, replyToNickname, replyToText } = msgData;
+            
+            if (document.getElementById(id)) return;
+
+            const currentAuthUserId = auth.currentUser ? auth.currentUser.uid : userNickname;
+            const isCurrentUser = (userId === currentAuthUserId); // Usa o UID para identificar o usuário
+
+            const messageWrapper = document.createElement('div');
+            messageWrapper.id = id; 
+            messageWrapper.classList.add('message-wrapper');
+            if (isCurrentUser) messageWrapper.classList.add('user-message-wrapper');
+            else messageWrapper.classList.add('other-message-wrapper');
+            
+            const avatarColor = stringToHslColor(nickname);
+            const avatarDiv = document.createElement('div');
+            avatarDiv.classList.add('avatar');
+            avatarDiv.style.backgroundColor = avatarColor;
+            avatarDiv.textContent = nickname.toUpperCase().charAt(0);
+            messageWrapper.appendChild(avatarDiv);
+
+            const messageDiv = document.createElement('div');
+            messageDiv.classList.add('message');
+            messageDiv.classList.add(isCurrentUser ? 'user-message' : 'other-message');
+            messageWrapper.appendChild(messageDiv);
+
+            if (replyToId && replyToText) {
+                const replyBox = document.createElement('div');
+                replyBox.classList.add('reply-box');
+                replyBox.textContent = `Resposta a ${replyToNickname}: "${replyToText}"`;
+                messageDiv.appendChild(replyBox);
+            }
+
+            const infoDiv = document.createElement('div');
+            infoDiv.classList.add('message-info');
+            
+            const nicknameSpan = document.createElement('span');
+            nicknameSpan.classList.add('message-nickname');
+            nicknameSpan.textContent = nickname;
+            nicknameSpan.style.color = isCurrentUser ? 'inherit' : avatarColor; 
+            
+            const timeSpan = document.createElement('span');
+            timeSpan.classList.add('message-time');
+            timeSpan.textContent = formatTime(timestamp);
+
+            const replyBtn = document.createElement('button');
+            replyBtn.classList.add('reply-btn');
+            replyBtn.textContent = 'Responder';
+            replyBtn.addEventListener('click', () => {
+                setReply(id, nickname, text);
+            });
+            
+            if (isCurrentUser) {
+                infoDiv.appendChild(replyBtn);
+                infoDiv.appendChild(timeSpan);
+            } else {
+                infoDiv.appendChild(nicknameSpan);
+                infoDiv.appendChild(replyBtn);
+                infoDiv.appendChild(timeSpan);
+            }
+            
+            const contentSpan = document.createElement('span');
+            contentSpan.classList.add('message-content');
+            contentSpan.textContent = text;
+            
+            messageDiv.appendChild(infoDiv);
+            messageDiv.appendChild(contentSpan);
+
+            messageArea.appendChild(messageWrapper);
+        }
+
+        async function sendMessage() {
+            const text = messageInput.value.trim();
+            const user = auth.currentUser;
+
+            if (text === '' || !user || !userNickname || !currentRoom) {
+                return;
+            }
+
+            const newMessage = {
+                nickname: userNickname,
+                text: text,
+                timestamp: serverTimestamp(),
+                userId: user.uid, // O ID real do usuário autenticado
+                room: currentRoom // NOVO: Campo da sala
+            };
+            
+            if (currentReply) {
+                newMessage.replyToId = currentReply.id;
+                newMessage.replyToNickname = currentReply.nickname;
+                newMessage.replyToText = currentReply.text.substring(0, 40) + '...'; 
+                clearReply();
+            }
+            
+            try {
+                await addDoc(chatCollectionRef, newMessage);
+                messageInput.value = '';
+                messageInput.focus();
+            } catch (error) {
+                console.error("Erro ao enviar mensagem: ", error);
+                authStatus.textContent = "Erro ao enviar: Falha de Permissão ou Conexão.";
+            }
+        }
+
+        // Escuta o banco de dados em tempo real
+        function listenForMessages() {
+            // A query AGORA FILTRA pelo campo 'room'
+            const q = query(
+                chatCollectionRef, 
+                where('room', '==', currentRoom),
+                orderBy('timestamp', 'desc'), 
+                limit(MESSAGE_LIMIT)
+            );
+
+            // Armazena o listener para poder cancelar ao trocar de sala ou fazer logout
+            unsubscribeListener = onSnapshot(q, (snapshot) => {
+                messageArea.innerHTML = '';
+                const messages = [];
+
+                snapshot.forEach((doc) => {
+                    messages.push({ ...doc.data(), id: doc.id });
+                });
+                
+                messages.reverse();
+                messages.forEach((msg) => {
+                    if (msg.timestamp) {
+                        appendMessage(msg); 
+                    }
+                });
+
+                messageArea.scrollTop = messageArea.scrollHeight;
+            }, (error) => {
+                console.error("Erro ao ouvir o Firestore (Verifique as Regras e Índices): ", error);
+                // Se você tiver erros de índice após essa mudança, pode precisar criar um índice composto no Firebase
+                // para [room (ascendente), timestamp (descendente)].
+            });
+        }
+        
+        // --- LÓGICA DE VERSÕES ---
+        
+        const versionsData = [
+            {
+                version: "1.0",
+                date: "29/10/2025",
+                features: ["Funcionalidade básica de chat com persistência (Firestore)."]
+            },
+            {
+                version: "1.1",
+                date: "29/10/2025",
+                features: [
+                    "Implementação de Avatares coloridos.",
+                    "Apelidos com cores consistentes.",
+                    "Capacidade de Responder (citar) mensagens.",
+                    "Nova tela de Histórico de Versões."
+                ]
+            },
+            {
+                version: "2.0 (Atual)",
+                date: "29/10/2025",
+                features: [
+                    "Autenticação de Usuário (E-mail e Senha) para evitar fraudes.",
+                    "Múltiplas salas de chat (Brasil, EUA, Rússia) separadas por abas."
+                ]
+            }
+        ];
+        
+        function renderVersionsScreen() {
+            versionList.innerHTML = '';
+            versionsData.forEach(v => {
+                const li = document.createElement('li');
+                li.classList.add('version-item');
+                li.innerHTML = `
+                    <strong>Versão ${v.version}</strong> (${v.date})
+                    <ul>${v.features.map(f => `<li>${f}</li>`).join('')}</ul>
+                `;
+                versionList.appendChild(li);
+            });
+            showScreen('versions-screen');
+        }
+
+        // --- INICIALIZAÇÃO E EVENT LISTENERS ---
+        
+        // Inicializa as abas de sala
+        renderRoomTabs();
+
+        // Event Listeners de Autenticação
+        authSubmitBtn.addEventListener('click', handleAuthSubmit);
+        toggleAuthBtn.addEventListener('click', () => {
+            isSigningUp = !isSigningUp;
+            updateAuthUI();
+        });
+        logoutButton.addEventListener('click', handleLogout);
+
+        // Event Listeners do Chat
+        sendButton.addEventListener('click', sendMessage);
+        cancelReplyBtn.addEventListener('click', clearReply);
+        versionsButton.addEventListener('click', renderVersionsScreen);
+        backToChatButton.addEventListener('click', () => showScreen('chat-screen'));
+
+        // Permitir Enter para enviar
+        messageInput.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault();
+                sendMessage();
+            }
+        });
+
+        // Garante que a tela de auth apareça primeiro, a menos que o usuário já esteja autenticado (tratado pelo onAuthStateChanged)
+        updateAuthUI();
+        authEmail.focus();
+
+        // Finalmente, inicia a sala inicial
+        switchRoom(currentRoom);
+
+    </script>
+
+</body>
+</html>
+
